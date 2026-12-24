@@ -1,0 +1,359 @@
+===============================================================================
+
+OUTLOOK INCIDENT AGENT (SIAM MI DAILY REPORTING POC)
+
+COPY-PASTE LOCAL SETUP & EXECUTION PROCEDURE (ANY WINDOWS/LOCAL MACHINE)
+
+================================================================================
+
+
+
+Use this procedure to download, configure, and run this project from scratch on
+
+any local machine. It includes:
+
+  1. Downloading the code & Python environment setup
+
+  2. Creating the Microsoft Entra App Registration (Client ID & Object ID)
+
+  3. Configuring Microsoft Graph API permissions
+
+  4. Setting up local environment variables (.env)
+
+  5. Installing and starting Qwen local AI in LM Studio
+
+  6. Running the pipeline on localhost
+
+  7. Quick troubleshooting checks
+
+
+
+NOTE: This project uses LM Studio + Qwen locally (NOT Ollama).
+
+
+
+
+
+--------------------------------------------------------------------------------
+
+1. DOWNLOAD THE CODE & INSTALL PYTHON DEPENDENCIES
+
+--------------------------------------------------------------------------------
+
+
+
+Open PowerShell (or Command Prompt) and run these commands in order:
+
+
+
+    git clone https://github.com/bharghavprasanna-source/outlook_incident_agent.git
+
+    cd outlook_incident_agent
+
+    python -m venv venv
+
+    .\venv\Scripts\Activate.ps1
+
+    pip install -r requirements.txt
+
+
+
+(If PowerShell blocks script activation, run this once and retry activation:)
+
+    Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+
+
+(If you don't have Git installed, download the ZIP from GitHub, extract it,
+
+open PowerShell inside the extracted folder, and run the python/pip lines above.)
+
+
+
+
+
+--------------------------------------------------------------------------------
+
+2. CREATE THE MICROSOFT ENTRA APP REGISTRATION (ENTRA AGENT)
+
+--------------------------------------------------------------------------------
+
+
+
+1. Open your browser and go to:
+
+       https://entra.microsoft.com
+
+
+
+2. Sign in and navigate to:
+
+       Identity -> Applications -> App registrations -> New registration
+
+
+
+3. Enter these settings:
+
+       Name: outlook-incident-agent-local
+
+       Supported account types: Choose the option matching your Outlook account
+
+                                (e.g., Personal Microsoft accounts, or your org)
+
+       Redirect URI: Leave blank
+
+
+
+4. Click "Register".
+
+
+
+5. On the Overview page, copy and keep BOTH IDs:
+
+       - Application (client) ID  -> Used in code/env as AZURE_CLIENT_ID
+
+       - Object ID                -> Kept for directory/audit reference only
+
+                                     (DO NOT put Object ID in AZURE_CLIENT_ID)
+
+
+
+6. Enable Device-Code Flow (required for local sign-in):
+
+       - Left menu -> Authentication
+
+       - Scroll to "Allow public client flows"
+
+       - Set toggle to YES
+
+       - Click Save
+
+
+
+
+
+--------------------------------------------------------------------------------
+
+3. ADD MICROSOFT GRAPH API PERMISSIONS
+
+--------------------------------------------------------------------------------
+
+
+
+1. In the same Entra app registration, go to:
+
+       API permissions -> Add a permission -> Microsoft Graph -> Delegated permissions
+
+
+
+2. Search for and check all 4 permissions:
+
+       - User.Read
+
+       - Mail.Read
+
+       - Mail.Send
+
+       - Files.ReadWrite
+
+
+
+3. Click "Add permissions".
+
+
+
+4. If your tenant requires approval, click "Grant admin consent".
+
+
+
+
+
+--------------------------------------------------------------------------------
+
+4. CREATE YOUR LOCAL .env FILE (CONFIG & CREDENTIALS)
+
+--------------------------------------------------------------------------------
+
+
+
+In the root folder (outlook_incident_agent), create a new file named:
+
+    .env
+
+
+
+Paste this into .env and replace the placeholder values with your own:
+
+
+
+    AZURE_CLIENT_ID=paste-your-application-client-id-here
+
+    AZURE_ENTRA_OBJECT_ID=paste-your-object-id-reference-here
+
+    AZURE_AUTHORITY=https://login.microsoftonline.com/consumers
+
+    RECIPIENT_EMAIL=your-test-email@outlook.com
+
+    LM_STUDIO_BASE_URL=http://localhost:1234/v1
+
+    LM_STUDIO_MODEL=qwen2.5-7b-instruct
+
+
+
+(If you are using an organizational/work tenant instead of personal Outlook,
+
+replace "consumers" in AZURE_AUTHORITY with your Tenant ID or "organizations".)
+
+
+
+Verify your Python files load from environment variables:
+
+    - auth.py:
+
+        CLIENT_ID = os.getenv("AZURE_CLIENT_ID", "<YOUR_CLIENT_ID>")
+
+    - report_template_sender.py:
+
+        RECIPIENT_EMAIL = os.getenv("RECIPIENT_EMAIL", "recipient@example.com")
+
+
+
+
+
+--------------------------------------------------------------------------------
+
+5. INSTALL & START QWEN LOCAL AI IN LM STUDIO (LOCALHOST)
+
+--------------------------------------------------------------------------------
+
+
+
+1. Download and install LM Studio from:
+
+       https://lmstudio.ai
+
+
+
+2. Open LM Studio -> go to the Discover / Search tab.
+
+
+
+3. Search for "Qwen" and download an instruct model that fits your PC's RAM
+
+   (recommended: Qwen2.5-7B-Instruct, or a smaller Qwen model like 3B/1.5B if
+
+   your machine has limited RAM).
+
+
+
+4. Go to the Developer / Local Server tab in LM Studio:
+
+       - Select the downloaded Qwen model at the top to load it into memory.
+
+       - Click "Start Server".
+
+       - Confirm the server is running on:
+
+             http://localhost:1234
+
+       - Copy the exact model ID shown in the LM Studio server panel and make
+
+         sure it matches LM_STUDIO_MODEL in your .env file.
+
+
+
+5. Leave LM Studio running in the background while you execute the Python script.
+
+
+
+
+
+--------------------------------------------------------------------------------
+
+6. RUN THE PROJECT ON YOUR LOCAL MACHINE
+
+--------------------------------------------------------------------------------
+
+
+
+1. Return to PowerShell inside outlook_incident_agent (with (venv) active) and run:
+
+
+
+       python main.py
+
+
+
+2. On the first run, the terminal will display a Microsoft device-login code:
+
+       - Open https://microsoft.com/devicelogin in your browser.
+
+       - Paste the code from PowerShell.
+
+       - Sign in with your Outlook account and approve permissions.
+
+
+
+3. After login, the pipeline will automatically:
+
+       - Fetch emails via Microsoft Graph (24h weekday / 72h Monday window IST).
+
+       - Clean HTML tags, group multi-email incidents, and extract service names.
+
+       - Send incident text to LM Studio (http://localhost:1234) for Qwen summary.
+
+       - Generate Excel report: output\Daily_MI_Summary.xlsx
+
+       - Generate HTML report:  output\daily_mi_summary_test.html
+
+       - Upload to OneDrive and handle report sending.
+
+
+
+
+
+--------------------------------------------------------------------------------
+
+7. QUICK TROUBLESHOOTING
+
+--------------------------------------------------------------------------------
+
+
+
+* "Connection refused" to localhost:1234:
+
+  -> Open LM Studio -> Developer tab -> confirm Qwen is loaded and Start Server
+
+     is active.
+
+
+
+* Model not found error from LM Studio:
+
+  -> Copy the exact model name shown in LM Studio into LM_STUDIO_MODEL in .env.
+
+
+
+* OneDrive 423 Locked error:
+
+  -> Close Daily_MI_Summary.xlsx in Excel or OneDrive web, then re-run.
+
+
+
+* Empty / zero incidents:
+
+  -> Confirm emails exist in the current 24h (weekday) or 72h (Monday) window.
+
+
+
+* AADSTS7000218 / device flow error:
+
+  -> In Entra -> Authentication, make sure "Allow public client flows" is YES.
+
+
+
+================================================================================
+
+END OF PROCEDURE
+
+================================================================================
